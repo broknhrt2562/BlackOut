@@ -1,0 +1,15 @@
+# Xcode
+.DS_Store
+*.swp
+*.lock
+
+# Swift Package Manager
+.swiftpm
+.build
+
+# Build Artifacts
+BlackOut.app
+BlackOut.dmg
+dmg_canvas
+*.o
+*.a
