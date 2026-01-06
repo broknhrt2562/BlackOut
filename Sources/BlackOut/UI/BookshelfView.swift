@@ -1,5 +1,6 @@
 import SwiftUI
 import PDFKit
+import UniformTypeIdentifiers
 
 struct BookshelfView: View {
     @ObservedObject var persistence = PersistenceManager.shared
@@ -68,6 +69,12 @@ struct BookshelfView: View {
             }
             .navigationTitle("BlackOut")
             .listStyle(.sidebar)
+            .dropDestination(for: URL.self) { items, location in
+                for url in items {
+                    onOpen(url)
+                }
+                return true
+            }
         } detail: {
             if selectedCategory == "Bookmarks" {
                 GlobalBookmarksList(files: persistence.recentFiles, onOpen: onOpen)
@@ -111,6 +118,12 @@ struct BookshelfView: View {
                             .padding()
                         }
                     }
+                    .dropDestination(for: URL.self) { items, location in
+                        for url in items {
+                            onOpen(url)
+                        }
+                        return true
+                    }
                 }
                 .navigationTitle(selectedCategory ?? "Library")
                 .searchable(text: $searchText, placement: .toolbar, prompt: "Search Library")
@@ -140,13 +153,42 @@ struct BookshelfView: View {
     
     private func openFilePanel() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.pdf]
-        panel.allowsMultipleSelection = false
+        // Allow all supported ingestion types
+        panel.allowedContentTypes = [
+            .pdf, 
+            .epub, 
+            .plainText, 
+            .rtf, 
+            .html, 
+            UTType(filenameExtension: "docx")!,
+            UTType(filenameExtension: "doc")!,
+            UTType(filenameExtension: "cbz")!,
+            UTType(filenameExtension: "cbr")!,
+            UTType(filenameExtension: "md")!
+        ]
+        panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         
-        if panel.runModal() == .OK, let url = panel.url {
-            onOpen(url)
+        if panel.runModal() == .OK {
+            for url in panel.urls {
+                onOpen(url)
+            }
         }
+    }
+    
+    private func handleDrop(providers: [NSItemProvider]) -> Bool {
+        for provider in providers {
+            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { (urlData, error) in
+                    if let urlData = urlData as? Data, let url = URL(dataRepresentation: urlData, relativeTo: nil) {
+                         DispatchQueue.main.async {
+                             onOpen(url)
+                         }
+                    }
+                }
+            }
+        }
+        return true
     }
 }
 
@@ -425,7 +467,13 @@ struct EmptyStateView: View {
                 Text("Library Empty")
                     .font(.title2)
                     .foregroundStyle(.secondary)
-                Button("Open a PDF to Start", action: action)
+                
+                Text("Drag & Drop files here or click below")
+                    .font(.subheadline)
+                    .foregroundStyle(.tertiary)
+                    .padding(.bottom, 8)
+                
+                Button("Open a File to Start", action: action)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }

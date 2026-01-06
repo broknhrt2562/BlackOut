@@ -44,12 +44,31 @@ struct BlackOutApp: App {
         }
     }
     
+    @State private var isIngesting = false
+    @State private var ingestionError: String?
+
     private func openPDF(_ url: URL) {
         if url.startAccessingSecurityScopedResource() {
              // Keep accessibility
         }
-        withAnimation {
-            appState = .reading(url)
+        
+        isIngesting = true
+        ingestionError = nil
+        
+        IngestionManager.shared.ingest(url: url) { result in
+            DispatchQueue.main.async {
+                isIngesting = false
+                switch result {
+                case .success(let pdfURL):
+                    withAnimation {
+                        appState = .reading(pdfURL)
+                    }
+                case .failure(let error):
+                    print("Error opening file: \(error)")
+                    ingestionError = error.localizedDescription
+                    // TODO: Show alert
+                }
+            }
         }
     }
 }
